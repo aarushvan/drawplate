@@ -1,6 +1,29 @@
 # Drawplate
 
+[![CI](https://github.com/aarushvan/drawplate/actions/workflows/ci.yml/badge.svg)](https://github.com/aarushvan/drawplate/actions/workflows/ci.yml)
+[![Live Workbench](https://img.shields.io/badge/Live_Workbench-GitHub_Pages-1f6b3a)](https://aarushvan.github.io/drawplate/workbench.html)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A local-first, zero-dependency developer suite built on native Node.js ESM (`node:sqlite`, `node:http`, `node:test`), Browser WebGL2 + Web AudioWorklet, and C++20. Everything runs offline on localhost with zero runtime npm packages and zero telemetry.
+
+<p align="center">
+  <a href="https://aarushvan.github.io/drawplate/workbench.html">
+    <img src="assets/drawplate-demo.gif" alt="Drawplate live workbench walkthrough across Subpass, Cleave, Cadastre, Slewbox, and Tapeline" width="900" />
+  </a>
+</p>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    CLI["bin/drawplate.mjs (Node 22+ ESM CLI)"] --> Core["Shared Isomorphic ESM Packages"]
+    Web["workbench.html (Browser Workbench)"] --> Core
+    Core --> Subpass["Subpass (WebGL2 FBO + GLSL/WGSL)"]
+    Core --> Cleave["Cleave (AST Move-Diff + 3-Way Merge)"]
+    Core --> Cadastre["Cadastre (node:sqlite + int8 Vectors + MCP)"]
+    Core --> Slewbox["Slewbox (AudioWorklet + C++20 WAV CLI)"]
+    Core --> Tapeline["Tapeline (HTTP Record/Replay + Schema Diff)"]
+```
 
 ## Suite Overview
 
@@ -121,11 +144,11 @@ Then register Drawplate Cadastre in your MCP client config:
     "drawplate-cadastre": {
       "command": "node",
       "args": [
-        "/absolute/path/to/sota-projects-showcase/bin/drawplate.mjs",
+        "/absolute/path/to/drawplate/bin/drawplate.mjs",
         "cadastre",
         "mcp",
         "--db",
-        "/absolute/path/to/sota-projects-showcase/.drawplate/cadastre.sqlite"
+        "/absolute/path/to/drawplate/.drawplate/cadastre.sqlite"
       ]
     }
   }
