@@ -279,6 +279,21 @@ bool writeWavFile(const std::string& path, const std::vector<int16_t>& pcm, size
   return static_cast<bool>(out);
 }
 
+void writeJsonString(std::ostream& out, const std::string& text) {
+  constexpr char hex[] = "0123456789abcdef";
+  out.put('"');
+  for (unsigned char ch : text) {
+    if (ch == '"' || ch == '\\') {
+      out.put('\\').put(static_cast<char>(ch));
+    } else if (ch < 0x20) {
+      out << "\\u00" << hex[ch >> 4] << hex[ch & 0xf];
+    } else {
+      out.put(static_cast<char>(ch));
+    }
+  }
+  out.put('"');
+}
+
 }  // namespace slewbox
 
 int main(int argc, char** argv) {
@@ -334,7 +349,9 @@ int main(int argc, char** argv) {
               << ",\"bytes\":" << bytesWritten
               << ",\"peak\":" << result.peak
               << ",\"renderMs\":" << result.renderMs
-              << ",\"out\":\"" << outPath << "\"}\n";
+              << ",\"out\":";
+    slewbox::writeJsonString(std::cout, outPath);
+    std::cout << "}\n";
   } else {
     std::cout << std::fixed << std::setprecision(2)
               << "Rendered patch=" << patch.id

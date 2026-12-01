@@ -94,9 +94,11 @@ node bin/drawplate.mjs subpass inspect path/to/shader.glsl [--json]
 ### Cleave (AST Move Diff & 3-Way Merge)
 
 ```bash
-node bin/drawplate.mjs cleave diff before.mjs after.mjs [--mode ast|line] [--lang js] [--json]
-node bin/drawplate.mjs cleave merge base.mjs left.mjs right.mjs [--lang js] [--out merged.mjs] [--json]
+node bin/drawplate.mjs cleave diff before.mjs after.mjs [--mode ast|line] [--context 3] [--lang js] [--json]
+node bin/drawplate.mjs cleave merge base.mjs left.mjs right.mjs [--mode ast|line] [--lang js] [--out merged.mjs] [--json]
 ```
+
+Cleave defaults to AST mode. Use `--mode line` for a line-only diff or merge. Set `--context 0` to show only changed lines in diff hunks.
 
 ### Cadastre (Local SQLite Hybrid Indexer & MCP Server)
 
@@ -116,6 +118,8 @@ node bin/drawplate.mjs cadastre mcp --db .drawplate/cadastre.sqlite
 node bin/drawplate.mjs slewbox patches [--json]
 node bin/drawplate.mjs slewbox render --patch saw --note 60 --seconds 1.5 --out saw.wav [--native] [--json]
 ```
+
+Slewbox accepts integer MIDI notes from 0 to 127 and durations from 0.05 to 30 seconds in both renderers.
 
 ### Tapeline (HTTP Record/Replay Proxy & Cassette Diff)
 

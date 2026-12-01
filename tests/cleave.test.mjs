@@ -300,3 +300,36 @@ test('formatDiff, detectLanguage, tokenize, tokenSimilarity, and mergeLines3 san
   assert.equal(m.hasConflicts, false);
   assert.equal(m.merged, 'a1\nb\nc2');
 });
+
+test('line merges preserve adjacent edits and insertion order at replacement boundaries', () => {
+  const cases = [
+    ['a\nb', 'A\nb', 'a\nB', 'A\nB'],
+    ['a\nb\nc', 'a\nB\nc', 'a\nx\nb\nc', 'a\nx\nB\nc'],
+    ['a\nb\nc', 'a\nB\nc', 'a\nb\nx\nc', 'a\nB\nx\nc'],
+    ['a\nb\nc\nd', 'a\nB\nc\nD', 'a\nM\nN\nd', null],
+  ];
+  for (const [base, left, right, expected] of cases) {
+    for (const [first, second] of [[left, right], [right, left]]) {
+      const result = mergeLines3(base, first, second);
+      assert.equal(result.hasConflicts, expected === null);
+      if (expected !== null) assert.equal(result.merged, expected);
+      else {
+        assert.deepEqual(result.conflicts[0].baseLines, ['b', 'c']);
+        assert.ok(result.merged.endsWith('\nD'));
+      }
+    }
+  }
+  assert.equal(mergeLines3('a', 'x\na', 'y\na').hasConflicts, true);
+});
+
+test('unified diffs anchor empty hunk ranges at the preceding line', () => {
+  for (const [before, after, header] of [
+    ['', 'x', '@@ -0,0 +1,1 @@'],
+    ['x', '', '@@ -1,1 +0,0 @@'],
+    ['a\nb', 'a\nb\nx', '@@ -2,0 +3,1 @@'],
+    ['a\nb\nx', 'a\nb', '@@ -3,1 +2,0 @@'],
+  ]) {
+    const result = diffLines(before, after, { contextLines: 0 });
+    assert.equal(formatDiff(result).split('\n')[2], header);
+  }
+});

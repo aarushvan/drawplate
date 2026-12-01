@@ -163,3 +163,41 @@ test('Slewbox Node CLI supports patches and render (JS and --native)', async () 
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Slewbox rejects invalid render options consistently before writing a WAV', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'slewbox-validation-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const output = path.join(dir, 'render.wav');
+  const errors = [];
+  const io = { log: assert.fail, error: message => errors.push(message) };
+  for (const [args, message] of [
+    [['--note', '60.5'], /invalid MIDI note/],
+    [['--seconds', '0.01'], /invalid duration/],
+    [['--patch', 'toString'], /unknown patch/],
+    [['--seconds'], /--seconds.*argument/],
+    [['--duration', '1'], /--duration/],
+  ]) {
+    assert.equal(await runSlewboxCli(['render', '--out', output, ...args], io), 1);
+    assert.match(errors.pop(), message);
+    await assert.rejects(fs.stat(output), { code: 'ENOENT' });
+  }
+});
+
+test('Slewbox render accepts equals options and round-trips quoted native JSON paths', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'slewbox-json-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const logs = [];
+  const io = { log: message => logs.push(message), error: assert.fail };
+  for (const native of [false, true]) {
+    const file = process.platform === 'win32' ? 'render.wav' : 'render "♫"\\take\t1.wav';
+    const out = path.join(dir, `${native ? 'native' : 'js'}-${file}`);
+    const options = ['render', '--seconds=0.05', '--note=64', `--out=${out}`, '--json'];
+    if (native) options.push('--native');
+    assert.equal(await runSlewboxCli(options, io), 0);
+    const metadata = JSON.parse(logs.pop());
+    assert.equal(metadata.out, out);
+    assert.equal(metadata.note, 64);
+    assert.equal(metadata.samples, 2400);
+    assert.equal(parseWavHeader(new Uint8Array(await fs.readFile(out))).numFrames, 2400);
+  }
+});

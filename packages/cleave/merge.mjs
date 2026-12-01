@@ -95,10 +95,10 @@ export function mergeLines3(baseText, leftText, rightText) {
       return a.baseStart === b.baseStart;
     }
     if (a.baseStart === a.baseEnd) {
-      return a.baseStart >= b.baseStart && a.baseStart <= b.baseEnd;
+      return a.baseStart > b.baseStart && a.baseStart < b.baseEnd;
     }
     if (b.baseStart === b.baseEnd) {
-      return b.baseStart >= a.baseStart && b.baseStart <= a.baseEnd;
+      return b.baseStart > a.baseStart && b.baseStart < a.baseEnd;
     }
     return a.baseStart < b.baseEnd && b.baseStart < a.baseEnd;
   };
@@ -123,7 +123,7 @@ export function mergeLines3(baseText, leftText, rightText) {
     const ls = li < leftSpans.length ? leftSpans[li] : null;
     const rs = ri < rightSpans.length ? rightSpans[ri] : null;
 
-    if (ls && (!rs || (ls.baseEnd < rs.baseStart && !spansOverlap(ls, rs)))) {
+    if (ls && (!rs || (ls.baseEnd <= rs.baseStart && !spansOverlap(ls, rs)))) {
       while (baseIdx < ls.baseStart) out.push(base[baseIdx++]);
       for (const ln of ls.lines) out.push(ln);
       baseIdx = ls.baseEnd;
@@ -131,7 +131,7 @@ export function mergeLines3(baseText, leftText, rightText) {
       continue;
     }
 
-    if (rs && (!ls || (rs.baseEnd < ls.baseStart && !spansOverlap(ls, rs)))) {
+    if (rs && (!ls || (rs.baseEnd <= ls.baseStart && !spansOverlap(ls, rs)))) {
       while (baseIdx < rs.baseStart) out.push(base[baseIdx++]);
       for (const ln of rs.lines) out.push(ln);
       baseIdx = rs.baseEnd;
@@ -150,13 +150,13 @@ export function mergeLines3(baseText, leftText, rightText) {
     let grew = true;
     while (grew) {
       grew = false;
-      while (li < leftSpans.length && leftSpans[li].baseStart <= clusterEnd) {
+      while (li < leftSpans.length && leftSpans[li].baseStart < clusterEnd) {
         lCluster.push(leftSpans[li]);
         clusterEnd = Math.max(clusterEnd, leftSpans[li].baseEnd);
         li++;
         grew = true;
       }
-      while (ri < rightSpans.length && rightSpans[ri].baseStart <= clusterEnd) {
+      while (ri < rightSpans.length && rightSpans[ri].baseStart < clusterEnd) {
         rCluster.push(rightSpans[ri]);
         clusterEnd = Math.max(clusterEnd, rightSpans[ri].baseEnd);
         ri++;

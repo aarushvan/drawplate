@@ -33,22 +33,35 @@ function buildHunks(ops, contextLines = 3) {
   }
   ranges.push([start, end]);
 
+  let cursor = 0;
+  let previousOld = 0;
+  let previousNew = 0;
   return ranges.map(([s, e]) => {
+    while (cursor < s) {
+      const op = ops[cursor++];
+      previousOld = op.oldLine ?? previousOld;
+      previousNew = op.newLine ?? previousNew;
+    }
+    const oldAnchor = previousOld;
+    const newAnchor = previousNew;
     const slice = ops.slice(s, e + 1);
     let oldStart = 0;
     let oldCount = 0;
     let newStart = 0;
     let newCount = 0;
     for (const op of slice) {
+      previousOld = op.oldLine ?? previousOld;
+      previousNew = op.newLine ?? previousNew;
       if (op.oldLine !== null && oldStart === 0) oldStart = op.oldLine;
       if (op.newLine !== null && newStart === 0) newStart = op.newLine;
       if (op.type === 'equal' || op.type === 'delete') oldCount++;
       if (op.type === 'equal' || op.type === 'insert') newCount++;
     }
+    cursor = e + 1;
     return {
-      oldStart: oldStart || 1,
+      oldStart: oldStart || oldAnchor,
       oldCount,
-      newStart: newStart || 1,
+      newStart: newStart || newAnchor,
       newCount,
       lines: slice
     };
@@ -396,10 +409,11 @@ export function diffAst(textA, textB, langInput = 'js', options = {}) {
   const t0 = nowMs();
   const lang = detectLanguage(langInput, textA || textB);
   const similarityThreshold = options.similarityThreshold ?? 0.65;
+  const contextLines = options.contextLines ?? 3;
   const linesA = splitLines(textA);
   const linesB = splitLines(textB);
 
-  const naive = diffLines(linesA, linesB);
+  const naive = diffLines(linesA, linesB, { contextLines });
   const allBlocksA = parseBlocks(textA, lang);
   const allBlocksB = parseBlocks(textB, lang);
 
@@ -442,7 +456,7 @@ export function diffAst(textA, textB, langInput = 'js', options = {}) {
     // Only consider moved+edited valid when exact or >= similarityThreshold
     if (!m.exact && m.similarity < similarityThreshold) continue;
 
-    const innerDiff = diffLines(m.a.rawLines, m.b.rawLines);
+    const innerDiff = diffLines(m.a.rawLines, m.b.rawLines, { contextLines });
     const innerEdits = innerDiff.ops
       .filter((op) => op.type !== 'equal')
       .map((op) => ({
@@ -499,7 +513,7 @@ export function diffAst(textA, textB, langInput = 'js', options = {}) {
     oldLine: op.oldLine !== null ? residualAMap[op.oldLine - 1] : null,
     newLine: op.newLine !== null ? residualBMap[op.newLine - 1] : null
   }));
-  const hunks = buildHunks(mappedResidualOps, options.contextLines ?? 3);
+  const hunks = buildHunks(mappedResidualOps, contextLines);
 
   const naiveChurn = naive.stats.added + naive.stats.removed;
   const residualChurn = residualDiff.stats.added + residualDiff.stats.removed;

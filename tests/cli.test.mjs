@@ -190,3 +190,36 @@ test('drawplate serve exposes static files and live local JSON API routes', asyn
     await srv.close();
   }
 });
+
+test('drawplate Cleave exposes line merges and configurable diff context', async t => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'drawplate-cleave-'));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  for (const [file, source] of [
+    ['base.txt', 'a\nb\n'],
+    ['left.txt', 'A\nb\n'],
+    ['right.txt', 'a\nB\n'],
+    ['--updated.txt', 'a\nb\nx\n'],
+  ]) {
+    await writeFile(path.join(tmp, file), source);
+  }
+  const options = { cwd: tmp };
+  const { stdout } = await runCli([
+    'cleave', 'diff', '--mode=line', '--context=0', '--', 'base.txt', '--updated.txt',
+  ], options);
+  assert.equal(stdout, '--- base.txt\n+++ --updated.txt\n@@ -2,0 +3,1 @@\n+x\n');
+
+  const merge = await runCli([
+    'cleave', 'merge', 'base.txt', 'left.txt', 'right.txt', '--mode', 'line', '--out', 'merged.txt', '--json',
+  ], options);
+  assert.equal(JSON.parse(merge.stdout).hasConflicts, false);
+  assert.equal(await readFile(path.join(tmp, 'merged.txt'), 'utf8'), 'A\nB\n');
+
+  for (const [args, stderr] of [
+    [['--context=-1'], /--context must be a nonnegative integer/],
+    [['--mode=typo'], /--mode must be ast or line/],
+    [['--context'], /--context.*argument/],
+    [['--jsoon'], /--jsoon/],
+  ]) {
+    await assert.rejects(runCli(['cleave', 'diff', 'base.txt', 'left.txt', ...args], options), { code: 1, stderr });
+  }
+});

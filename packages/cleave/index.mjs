@@ -180,44 +180,49 @@ def rank_hits(items):
   }
 };
 
-function parseCliFlags(argv) {
-  const positional = [];
-  const flags = {};
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg.startsWith('--')) {
-      const key = arg.slice(2);
-      const next = argv[i + 1];
-      if (next !== undefined && !next.startsWith('--')) {
-        flags[key] = next;
-        i++;
-      } else {
-        flags[key] = true;
-      }
-    } else if (arg === '-h') {
-      flags.help = true;
-    } else {
-      positional.push(arg);
-    }
-  }
-  return { positional, flags };
-}
-
 const HELP_TEXT = `Usage:
-  cleave diff <fileA> <fileB> [--mode ast|line] [--lang <lang>] [--json]
-  cleave merge <base> <left> <right> [--lang <lang>] [--out <file>] [--json]
+  cleave diff <fileA> <fileB> [--mode ast|line] [--context <lines>] [--lang <lang>] [--json]
+  cleave merge <base> <left> <right> [--mode ast|line] [--lang <lang>] [--out <file>] [--json]
 `;
 
 export async function runCleaveCli(args = [], io = null) {
   const writeOut = io?.stdout || ((s) => process.stdout.write(s));
   const writeErr = io?.stderr || ((s) => process.stderr.write(s));
 
-  const { positional, flags } = parseCliFlags(args);
+  const { parseArgs } = await import('node:util');
+  let positional;
+  let flags;
+  try {
+    ({ positionals: positional, values: flags } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        help: { type: 'boolean', short: 'h' },
+        mode: { type: 'string', default: 'ast' },
+        lang: { type: 'string' },
+        context: { type: 'string' },
+        out: { type: 'string' },
+        json: { type: 'boolean' },
+      },
+    }));
+  } catch (error) {
+    writeErr(`cleave: ${error.message}\n`);
+    return 1;
+  }
   const sub = positional[0];
 
   if (!sub || flags.help || sub === 'help') {
     writeOut(HELP_TEXT);
     return 0;
+  }
+
+  if (!['ast', 'line'].includes(flags.mode)) {
+    writeErr('cleave: --mode must be ast or line\n');
+    return 1;
+  }
+  if ((sub === 'diff' && flags.out !== undefined) || (sub === 'merge' && flags.context !== undefined)) {
+    writeErr('cleave: --out is only for merge and --context is only for diff\n');
+    return 1;
   }
 
   // Dynamic imports keep index.mjs 100% browser-compatible
@@ -227,16 +232,22 @@ export async function runCleaveCli(args = [], io = null) {
   if (sub === 'diff') {
     const fileA = positional[1];
     const fileB = positional[2];
-    if (!fileA || !fileB) {
+    if (positional.length !== 3 || !fileA || !fileB) {
       writeErr('Error: cleave diff requires <fileA> and <fileB>\n');
+      return 1;
+    }
+    const contextLines = Number(flags.context ?? 3);
+    if (!/^\d+$/.test(flags.context ?? '3') || !Number.isSafeInteger(contextLines)) {
+      writeErr('cleave: --context must be a nonnegative integer\n');
       return 1;
     }
     const textA = fs.readFileSync(fileA, 'utf8');
     const textB = fs.readFileSync(fileB, 'utf8');
-    const mode = flags.mode === 'line' ? 'line' : 'ast';
     const lang = flags.lang || detectLanguage(path.basename(fileB) || path.basename(fileA), textA);
 
-    const result = mode === 'line' ? diffLines(textA, textB) : diffAst(textA, textB, lang);
+    const result = flags.mode === 'line'
+      ? diffLines(textA, textB, { contextLines })
+      : diffAst(textA, textB, lang, { contextLines });
     if (flags.json) {
       writeOut(JSON.stringify(result, null, 2) + '\n');
     } else {
@@ -249,7 +260,7 @@ export async function runCleaveCli(args = [], io = null) {
     const basePath = positional[1];
     const leftPath = positional[2];
     const rightPath = positional[3];
-    if (!basePath || !leftPath || !rightPath) {
+    if (positional.length !== 4 || !basePath || !leftPath || !rightPath) {
       writeErr('Error: cleave merge requires <base> <left> <right>\n');
       return 1;
     }
@@ -258,7 +269,9 @@ export async function runCleaveCli(args = [], io = null) {
     const rightText = fs.readFileSync(rightPath, 'utf8');
     const lang = flags.lang || detectLanguage(path.basename(basePath), baseText);
 
-    const result = merge3(baseText, leftText, rightText, lang);
+    const result = flags.mode === 'line'
+      ? mergeLines3(baseText, leftText, rightText)
+      : merge3(baseText, leftText, rightText, lang);
     if (flags.out) {
       fs.writeFileSync(flags.out, result.merged + '\n', 'utf8');
     }
