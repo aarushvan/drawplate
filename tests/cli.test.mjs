@@ -191,6 +191,17 @@ test('drawplate serve exposes static files and live local JSON API routes', asyn
   }
 });
 
+test('drawplate rejects missing and empty numeric option values', async () => {
+  for (const [command, option] of [['bench', '--runs'], ['serve', '--port']]) {
+    for (const argument of [option, `${option}=`]) {
+      await assert.rejects(
+        runCli([command, argument], { timeout: 3000 }),
+        { code: 1, stderr: new RegExp(`invalid ${option}`) },
+      );
+    }
+  }
+});
+
 test('drawplate Cleave exposes line merges and configurable diff context', async t => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'drawplate-cleave-'));
   t.after(() => rm(tmp, { recursive: true, force: true }));

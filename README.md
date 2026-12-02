@@ -4,7 +4,9 @@
 [![Live Workbench](https://img.shields.io/badge/Live_Workbench-GitHub_Pages-1f6b3a)](https://aarushvan.github.io/drawplate/workbench.html)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A local-first, zero-dependency developer suite built on native Node.js ESM (`node:sqlite`, `node:http`, `node:test`), Browser WebGL2 + Web AudioWorklet, and C++20. Everything runs offline on localhost with zero runtime npm packages and zero telemetry.
+Drawplate brings five developer tools into one browser workbench and Node CLI.
+Use it to inspect shaders, compare source edits, search a codebase, render
+synth patches, or replay HTTP requests. The CLI needs no runtime npm packages.
 
 <p align="center">
   <a href="https://aarushvan.github.io/drawplate/workbench.html">
@@ -32,7 +34,7 @@ flowchart LR
 | **Subpass** | Graphics / Shaders | WebGL2 + Node CLI | 3-pass FBO shader pipeline (`geometry`, `bloom`, `tonemap`), live GLSL ES 3.00 hot reload with line-numbered compile errors, static GLSL/WGSL analyzer |
 | **Cleave** | Code Diff & Merge | Node CLI + Browser ESM | Structural AST move-aware diff (`similarity >= 0.65`) and 3-way merge across JS/TS, Rust, Python, Go, and C/C++, plus Eugene Myers line diff |
 | **Cadastre** | Code Index & MCP | `node:sqlite` + Browser ESM | Single-file SQLite index with incremental mtime/SHA-256 updates, 128-dim `Int8Array` vectors + BM25 + call-graph hybrid ranking, stdio JSON-RPC 2.0 MCP server |
-| **Slewbox** | Audio DSP | Web AudioWorklet + C++20 CLI | Lock-free 48 kHz / 128-frame modular & granular synth (`saw`, `granular`, `fm`, `sub`), Chamberlin SVF, PCM16 stereo WAV encoder, 39.4 KB native C++20 renderer |
+| **Slewbox** | Audio DSP | Web AudioWorklet + C++20 CLI | 48 kHz synth (`saw`, `granular`, `fm`, `sub`), Chamberlin SVF, PCM16 stereo WAV export |
 | **Tapeline** | HTTP Proxy & Diff | `node:http` + Browser ESM | Loopback HTTP record/replay reverse proxy, deterministic sorted JSON cassettes, offline cache replay (`X-Tapeline-Replay: hit`), recursive JSON schema drift & latency diff |
 
 [Live workbench](https://aarushvan.github.io/drawplate/workbench.html)
@@ -166,28 +168,26 @@ Open `http://127.0.0.1:8080/workbench.html` via `npm run serve` (or jump directl
 - **Local API mode** (`drawplate serve`): Cadastre searches the live `.drawplate/cadastre.sqlite` index via `/api/cadastre/*`, Cleave can run both in-browser and via `/api/cleave/diff`, and Tapeline lists cassettes from `/api/tapeline/cassettes`.
 - **Static browser mode** (any static HTTP host): Every tool still runs locally in the browser using pure isomorphic ESM imports from `packages/*` and the real bundled fixtures in `data/cadastre-snapshot.json`, `data/tapeline-cassette-v1.json`, and `data/tapeline-cassette-v2.json`.
 
-## Reference Benchmarks
+## Benchmarks
 
-Measured before the release handoff with `node bin/drawplate.mjs bench` on Node `v26.9.0` (`darwin/arm64`, Apple M5, `runs=15`, zero runtime npm dependencies):
+Run `npm run build:native` and then `node bin/drawplate.mjs bench --runs 15`.
+The run below used Node v26.9.0 on an Apple M5 (`darwin/arm64`) and
+Apple Clang 21.0.0 with `-O2` for the native renderer.
 
-| Tool | Metric | Measured Result |
-| :--- | :--- | :--- |
-| **Cleave** | AST diff, moved + edited function (preset) | `0.11 ms` (1 moved block, 8 lines saved) |
-| **Cleave** | AST diff, 480-line real file (`store.mjs`, 1 moved block) | `1.467 ms` (1 moved block, 70 lines saved) |
-| **Cleave** | Myers line diff, same 480-line real file | `0.067 ms` |
-| **Cleave** | 3-way structural merge, move + edit (preset) | `0.295 ms` (0 conflicts) |
-| **Cadastre** | Cold SQLite index (`packages/` + `bin/`: 24 files, 10,450 lines) | `71.1 ms` (282 symbols, 1,456 edges) |
-| **Cadastre** | Incremental re-index (no changes) | `3.72 ms` (24 files skipped) |
-| **Cadastre** | Hybrid int8 + BM25 query | `0.232 ms` median (`0.358 ms` p95) |
-| **Cadastre** | Lexical BM25 query | `0.19 ms` median |
-| **Cadastre** | Caller graph trace (depth 3) | `0.007 ms` median |
-| **Cadastre** | SQLite database footprint (WAL checkpointed) | `808 KB` (128-dim int8 vectors) |
-| **Slewbox** | Native C++20 CLI binary (`clang++ -std=c++20 -O2`) | `40,376 bytes` (`39.4 KB`) |
-| **Slewbox** | Native 1.5 s stereo 48 kHz render (`saw` / `granular` / `fm`) | `1.208 ms` / `1.349 ms` / `1.715 ms` median (72,000 frames) |
-| **Slewbox** | JS reference 1.5 s stereo 48 kHz render (`saw`) | `4.56 ms` median (72,000 frames) |
-| **Tapeline** | Loopback HTTP replay (300 requests, 6 recorded routes) | `0.076 ms` median (`0.2 ms` p95, `10,552 req/s`, 0 misses) |
-| **Subpass** | Static analysis of 6 built-in shaders (630 GLSL lines) | `0.609 ms` median total (all valid) |
-| **Repo** | Source footprint (`packages/` + `bin/`, 24 files) | `10,426 LOC` (`323.9 KB`), `0` runtime npm deps |
+| Tool | Workload | Result |
+| --- | --- | --- |
+| Cleave | Move and edit preset, structural diff / three-way merge | 0.101 ms / 0.251 ms median |
+| Cleave | 479-line `store.mjs`, structural / line diff | 1.225 ms / 0.065 ms median, 70 lines saved by detecting the move |
+| Cadastre | Cold SQLite index / unchanged reindex | 61.6 ms / 3.32 ms across 24 files |
+| Cadastre | Hybrid query / lexical query / depth-3 caller trace | 0.202 ms / 0.14 ms / 0.006 ms median |
+| Cadastre | Checkpointed SQLite database | 827,392 bytes, 281 symbols, 1,463 edges |
+| Slewbox | Native render, saw / granular / FM, 72,000 stereo frames | 1.041 ms / 1.159 ms / 1.448 ms median |
+| Slewbox | JavaScript saw render, same frame count | 3 ms median |
+| Slewbox | Native executable | 40,776 bytes |
+| Tapeline | 300 sequential loopback HTTP replays across 6 recorded routes | 0.069 ms median, 0.104 ms p95, 13,358 requests/s, 0 misses |
+| Subpass | Static analysis of 6 bundled shaders (630 GLSL lines) | 0.515 ms median per batch |
+
+Use `--json` to see sample counts and the full report.
 
 ## Documentation & License
 

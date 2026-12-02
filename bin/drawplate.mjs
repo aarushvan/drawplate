@@ -65,7 +65,7 @@ async function cmdServe(args) {
   const { flags } = parseFlags(args);
   const { startServer } = await import('./serve.mjs');
   const port = flags.port !== undefined ? Number(flags.port) : 8080;
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+  if (flags.port === true || flags.port?.trim() === '' || !Number.isInteger(port) || port < 0 || port > 65535) {
     process.stderr.write(`drawplate serve: invalid --port "${flags.port}"\n`);
     return 1;
   }
@@ -94,12 +94,12 @@ async function cmdServe(args) {
 
 async function cmdBench(args) {
   const { flags } = parseFlags(args);
-  const { runBench, formatBenchTable } = await import('./bench.mjs');
   const runs = flags.runs !== undefined ? Number(flags.runs) : 15;
-  if (!Number.isInteger(runs) || runs < 1 || runs > 1000) {
+  if (flags.runs === true || !Number.isInteger(runs) || runs < 1 || runs > 1000) {
     process.stderr.write(`drawplate bench: invalid --runs "${flags.runs}" (expected 1..1000)\n`);
     return 1;
   }
+  const { runBench, formatBenchTable } = await import('./bench.mjs');
   const report = await runBench({ root: ROOT, runs });
   if (typeof flags.out === 'string') {
     const outPath = path.resolve(flags.out);
